@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D Editor Pro - Environment & Zoom</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #111; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: white; }
+        
+        /* Tombol Toggle Hide/Show UI */
+        #toggleBtn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 40px;
+            height: 40px;
+            background: #00aaff;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            z-index: 200;
+            font-size: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.3s;
+        }
+        #toggleBtn:hover { background: #0088cc; }
+
+        /* UI Panel */
+        #controls {
+            position: absolute;
+            top: 60px;
+            right: 10px;
+            width: 260px;
+            max-width: calc(100% - 40px);
+            max-height: calc(85vh - 60px);
+            background: rgba(20, 20, 20, 0.9);
+            backdrop-filter: blur(10px);
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid #444;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.8);
+            overflow-y: auto;
+            z-index: 100;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s;
+            transform-origin: top right;
+        }
+
+        #controls.hidden {
+            transform: scale(0.8);
+            opacity: 0;
+            pointer-events: none;
+            visibility: hidden;
+        }
+
+        h2 { margin: 0 0 15px 0; font-size: 16px; color: #00aaff; text-align: center; text-transform: uppercase; letter-spacing: 1px; }
+        
+        .control-group { margin-bottom: 12px; }
+        label { display: block; font-size: 11px; color: #aaa; margin-bottom: 4px; text-transform: uppercase; }
+        
+        select, input[type="color"], button.action-btn {
+            width: 100%;
+            padding: 10px;
+            background: #2a2a2a;
+            color: white;
+            border: 1px solid #555;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .mode-selector {
+            display: flex;
+            gap: 5px;
+            background: #222;
+            padding: 5px;
+            border-radius: 6px;
+        }
+        .mode-selector label {
+            flex: 1;
+            text-align: center;
+            padding: 8px 5px;
+            background: #333;
+            cursor: pointer;
+            border-radius: 4px;
+            margin: 0;
+            font-size: 10px;
+            border: 1px solid transparent;
+            transition: 0.2s;
+        }
+        .mode-selector input[type="radio"] { display: none; }
+        .mode-selector input[type="radio"]:checked + label {
+            background: #00aaff;
+            color: white;
+            border-color: #0088cc;
+            font-weight: bold;
+        }
+
+        input[type="range"] { width: 100%; height: 6px; accent-color: #00aaff; cursor: pointer; }
+
+        .row { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.05); padding: 8px; border-radius: 6px; }
+        .toggle-label { font-size: 13px; }
+
+        #info {
+            position: absolute; bottom: 15px; width: 100%; text-align: center;
+            color: #ccc; font-size: 11px; pointer-events: none; text-shadow: 1px 1px 2px black; font-weight: bold;
+        }
+
+        #controls::-webkit-scrollbar { width: 4px; }
+        #controls::-webkit-scrollbar-thumb { background: #00aaff; border-radius: 10px; }
+
+        @media (max-width: 480px) {
+            #controls { width: 220px; padding: 10px; right: 5px; }
+            h2 { font-size: 14px; }
+        }
+    </style>
+</head>
+<body>
+
+    <button id="toggleBtn" onclick="toggleUI()">👁️</button>
+
+    <div id="controls">
+        <h2>Editor Geometri</h2>
+
+        <div class="control-group">
+            <label>Lokasi / Latar Belakang</label>
+            <select id="envSelect" onchange="changeEnvironment()">
+                <option value="studio">Studio (Gelap)</option>
+                <option value="park">Taman (Siang)</option>
+                <option value="ocean">Laut (Sore)</option>
+                <option value="space">Angkasa (Malam)</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>Jarak Kamera (Zoom)</label>
+            <input type="range" id="zoomSlider" min="2" max="20" step="0.5" value="5" oninput="updateZoom()">
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid #444; margin: 15px 0;">
+
+        <div class="control-group">
+            <label>Bentuk Geometri</label>
+            <select id="shapeSelect" onchange="changeShape()">
+                <optgroup label="Dasar">
+                    <option value="cube">Kubus (Box)</option>
+                    <option value="sphere">Bola (Sphere)</option>
+                    <option value="cylinder">Tabung (Cylinder)</option>
+                    <option value="cone">Kerucut (Cone)</option>
+                </optgroup>
+                <optgroup label="Lanjut">
+                    <option value="torus">Donat (Torus)</option>
+                    <option value="knot">Simpul (Torus Knot)</option>
+                    <option value="capsule">Kapsul (Capsule)</option>
+                </optgroup>
+                <optgroup label="Polihedral">
+                    <option value="icosa">Icosahedron</option>
+                    <option value="dodeca">Dodecahedron</option>
+                </optgroup>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>Mode Edit</label>
+            <div class="mode-selector">
+                <input type="radio" name="editMode" id="modeView" value="view" checked onchange="setMode('view')">
+                <label for="modeView">Lihat</label>
+
+                <input type="radio" name="editMode" id="modeTranslate" value="translate" onchange="setMode('translate')">
+                <label for="modeTranslate">Geser</label>
+
+                <input type="radio" name="editMode" id="modeRotate" value="rotate" onchange="setMode('rotate')">
+                <label for="modeRotate">Putar</label>
+
+                <input type="radio" name="editMode" id="modeScale" value="scale" onchange="setMode('scale')">
+                <label for="modeScale">Ukuran</label>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Warna Objek</label>
+            <input type="color" id="colorPicker" value="#00aaff" oninput="updateColor()">
+        </div>
+
+        <div class="control-group row">
+            <span class="toggle-label">Wireframe</span>
+            <input type="checkbox" id="wireframeCheck" onchange="toggleWireframe()">
+        </div>
+
+        <div class="control-group row">
+            <span class="toggle-label">Rotasi Otomatis</span>
+            <input type="checkbox" id="autoRotateCheck" checked>
+        </div>
+
+        <div class="control-group">
+            <label>Material</label>
+            <div style="display: flex; gap: 5px;">
+                <input type="range" id="metalnessSlider" min="0" max="1" step="0.1" value="0.6" oninput="updateMaterial()" title="Metalness">
+                <input type="range" id="roughnessSlider" min="0" max="1" step="0.1" value="0.2" oninput="updateMaterial()" title="Roughness">
+            </div>
+        </div>
+    </div>
+
+    <div id="info">Klik 👁️ untuk sembunyikan menu | Gunakan Zoom untuk mendekat</div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script>
+        function toggleUI() {
+            const panel = document.getElementById('controls');
+            const btn = document.getElementById('toggleBtn');
+            panel.classList.toggle('hidden');
+            
+            if(panel.classList.contains('hidden')) {
+                btn.innerHTML = '⚙️';
+                btn.style.background = '#333';
+            } else {
+                btn.innerHTML = '👁️';
+                btn.style.background = '#00aaff';
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { TransformControls } from 'three/addons/controls/TransformControls.js';
+
+        // --- 1. INITIALIZATION ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a0a0a);
+        
+        // Fog default
+        let currentFog = new THREE.Fog(0x0a0a0a, 5, 20);
+        scene.fog = currentFog;
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(4, 4, 5);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true; // Enable shadow for better environment
+        document.body.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.minDistance = 2; // Batas zoom in
+        controls.maxDistance = 50; // Batas zoom out
+
+        // Update slider zoom saat user scroll/pinch manual
+        controls.addEventListener('change', () => {
+            const dist = camera.position.distanceTo(controls.target);
+            // Hanya update slider jika tidak sedang digeser manual (untuk menghindari loop)
+            if(Math.abs(dist - parseFloat(document.getElementById('zoomSlider').value)) > 0.5) {
+                // Kita biarkan slider tidak auto-update agar smooth, 
+                // atau bisa di-uncomment baris di bawah jika ingin slider mengikuti scroll:
+                // document.getElementById('zoomSlider').value = dist;
+            }
+        });
+
+        // --- 2. LIGHTING & ENVIRONMENT ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambientLight);
+
+        const mainLight = new THREE.DirectionalLight(0xffffff, 2);
+        mainLight.position.set(5, 10, 7);
+        mainLight.castShadow = true;
+        scene.add(mainLight);
+
+        // --- Environment Objects ---
+        const envGroup = new THREE.Group();
+        scene.add(envGroup);
+
+        let gridHelper = new THREE.GridHelper(20, 40, 0x333333, 0x222222);
+        envGroup.add(gridHelper);
+
+        // Lantai Rumput (Taman)
+        const grassGeo = new THREE.PlaneGeometry(100, 100);
+        const grassMat = new THREE.MeshStandardMaterial({ color: 0x4caf50, roughness: 0.8 });
+        const grassMesh = new THREE.Mesh(grassGeo, grassMat);
+        grassMesh.rotation.x = -Math.PI / 2;
+        grassMesh.position.y = -0.01;
+        grassMesh.receiveShadow = true;
+        grassMesh.visible = false;
+        envGroup.add(grassMesh);
+
+        // Lantai Air (Laut)
+        const waterGeo = new THREE.PlaneGeometry(100, 100);
+        const waterMat = new THREE.MeshStandardMaterial({ 
+            color: 0x006994, 
+            roughness: 0.1, 
+            metalness: 0.8,
+            transparent: true,
+            opacity: 0.9
+        });
+        const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+        waterMesh.rotation.x = -Math.PI / 2;
+        waterMesh.position.y = -0.5; // Sedikit di bawah grid
+        waterMesh.visible = false;
+        envGroup.add(waterMesh);
+
+        // Bintang (Angkasa)
+        const starsGeo = new THREE.BufferGeometry();
+        const starsCount = 1000;
+        const posArray = new Float32Array(starsCount * 3);
+        for(let i=0; i < starsCount * 3; i++) {
+            posArray[i] = (Math.random() - 0.5) * 100;
+        }
+        starsGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        const starsMat = new THREE.PointsMaterial({size: 0.1, color: 0xffffff});
+        const starsMesh = new THREE.Points(starsGeo, starsMat);
+        starsMesh.visible = false;
+        envGroup.add(starsMesh);
+
+        // FUNGSI GANTI ENVIRONMENT
+        window.changeEnvironment = () => {
+            const type = document.getElementById('envSelect').value;
+            
+            // Reset visibility
+            gridHelper.visible = false;
+            grassMesh.visible = false;
+            waterMesh.visible = false;
+            starsMesh.visible = false;
+
+            if (type === 'studio') {
+                scene.background = new THREE.Color(0x0a0a0a);
+                scene.fog = new THREE.Fog(0x0a0a0a, 5, 20);
+                gridHelper.visible = true;
+                ambientLight.intensity = 0.5;
+                mainLight.intensity = 2;
+            } else if (type === 'park') {
+                scene.background = new THREE.Color(0x87CEEB); // Langit biru
+                scene.fog = new THREE.Fog(0x87CEEB, 10, 50);
+                grassMesh.visible = true;
+                ambientLight.intensity = 0.8;
+                mainLight.intensity = 1.5;
+            } else if (type === 'ocean') {
+                scene.background = new THREE.Color(0x1e3f5a); // Langit sore gelap
+                scene.fog = new THREE.Fog(0x1e3f5a, 5, 40);
+                waterMesh.visible = true;
+                ambientLight.intensity = 0.6;
+                mainLight.intensity = 1.2;
+            } else if (type === 'space') {
+                scene.background = new THREE.Color(0x000000);
+                scene.fog = null; // Tidak ada kabut di angkasa
+                starsMesh.visible = true;
+                ambientLight.intensity = 0.3; // Lebih gelap
+                mainLight.intensity = 2.5; // Cahaya matahari keras
+            }
+        };
+
+        // --- 3. MAIN OBJECT ---
+        let currentMesh;
+        const material = new THREE.MeshStandardMaterial({
+            color: 0x00aaff,
+            roughness: 0.2,
+            metalness: 0.6,
+        });
+
+        const tControl = new TransformControls(camera, renderer.domElement);
+        tControl.addEventListener('dragging-changed', function (event) {
+            controls.enabled = !event.value;
+            if(event.value) document.getElementById('autoRotateCheck').checked = false;
+        });
+        scene.add(tControl);
+
+        function getGeometry(type) {
+            switch(type) {
+                case 'cube':    return new THREE.BoxGeometry(1.5, 1.5, 1.5);
+                case 'sphere':  return new THREE.SphereGeometry(1, 64, 64);
+                case 'cylinder':return new THREE.CylinderGeometry(0.8, 0.8, 2, 32);
+                case 'cone':    return new THREE.ConeGeometry(1, 2, 32);
+                case 'torus':   return new THREE.TorusGeometry(0.8, 0.3, 24, 100);
+                case 'knot':    return new THREE.TorusKnotGeometry(0.6, 0.25, 150, 20);
+                case 'capsule': return new THREE.CapsuleGeometry(0.6, 1, 10, 32);
+                case 'icosa':   return new THREE.IcosahedronGeometry(1.2, 0);
+                case 'dodeca':  return new THREE.DodecahedronGeometry(1.2, 0);
+                default:        return new THREE.BoxGeometry(1, 1, 1);
+            }
+        }
+
+        window.changeShape = () => {
+            const type = document.getElementById('shapeSelect').value;
+            if(currentMesh) {
+                tControl.detach();
+                currentMesh.geometry.dispose();
+                scene.remove(currentMesh);
+            }
+            const geometry = getGeometry(type);
+            currentMesh = new THREE.Mesh(geometry, material);
+            currentMesh.position.y = 1;
+            currentMesh.castShadow = true;
+            scene.add(currentMesh);
+
+            const mode = document.querySelector('input[name="editMode"]:checked').value;
+            if (mode !== 'view') tControl.attach(currentMesh);
+        };
+
+        // --- 4. UI HANDLERS ---
+        window.updateColor = () => material.color.set(document.getElementById('colorPicker').value);
+        window.toggleWireframe = () => material.wireframe = document.getElementById('wireframeCheck').checked;
+        window.updateMaterial = () => {
+            material.roughness = parseFloat(document.getElementById('roughnessSlider').value);
+            material.metalness = parseFloat(document.getElementById('metalnessSlider').value);
+        };
+
+        // FUNGSI ZOOM BARU
+        window.updateZoom = () => {
+            const dist = parseFloat(document.getElementById('zoomSlider').value);
+            // Hitung arah kamera ke target
+            const direction = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
+            // Set posisi baru berdasarkan jarak slider
+            camera.position.copy(controls.target).add(direction.multiplyScalar(dist));
+        };
+
+        window.setMode = (mode) => {
+            if(mode === 'view') {
+                tControl.detach();
+                document.getElementById('autoRotateCheck').checked = true;
+            } else {
+                tControl.setMode(mode);
+                if(currentMesh) tControl.attach(currentMesh);
+                document.getElementById('autoRotateCheck').checked = false;
+            }
+        };
+
+        changeShape();
+        changeEnvironment(); // Init environment
+
+        // --- 5. ANIMATION LOOP ---
+        function animate() {
+            requestAnimationFrame(animate);
+            if(document.getElementById('autoRotateCheck').checked && currentMesh) {
+                currentMesh.rotation.y += 0.005;
+                // Rotasi bintang perlahan jika di space
+                if(starsMesh.visible) starsMesh.rotation.y -= 0.0005;
+            }
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
